@@ -12,12 +12,12 @@ let
   # fork (AsPulse/t3code) の release を使う。形式は upstream の公式 release と同じ。
   t3code = pkgs.stdenv.mkDerivation (finalAttrs: {
     pname = "t3code";
-    version = "0.1.13";
+    version = "0.1.14";
 
     # fork は同じ upstream 版でパッチを変えて作り直すとタグ末尾に -N を付ける。
     src = pkgs.fetchurl {
-      url = "https://github.com/AsPulse/t3code/releases/download/aspulse-v${finalAttrs.version}-4/t3-${finalAttrs.version}-linux-x64.tar.gz";
-      hash = "sha256-SEeTSvrlhCorlXwPt/KZixPCXPAFUrp3MpIeLY8zaq8=";
+      url = "https://github.com/AsPulse/t3code/releases/download/aspulse-v${finalAttrs.version}/t3-${finalAttrs.version}-linux-x64.tar.gz";
+      hash = "sha256-r+JPgR6GPmfiTp9fbYicPg+DSB4bYYIeiKtLwkxnP7g=";
     };
 
     nativeBuildInputs = [ pkgs.autoPatchelfHook ];
