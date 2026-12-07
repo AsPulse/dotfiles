@@ -16,8 +16,8 @@ let
 
     # fork は同じ upstream 版でパッチを変えて作り直すとタグ末尾に -N を付ける。
     src = pkgs.fetchurl {
-      url = "https://github.com/AsPulse/t3code/releases/download/aspulse-v${finalAttrs.version}/t3-${finalAttrs.version}-linux-x64.tar.gz";
-      hash = "sha256-r+JPgR6GPmfiTp9fbYicPg+DSB4bYYIeiKtLwkxnP7g=";
+      url = "https://github.com/AsPulse/t3code/releases/download/aspulse-v${finalAttrs.version}-2/t3-${finalAttrs.version}-linux-x64.tar.gz";
+      hash = "sha256-pIYstVdF3eUaXSohuxz64KogKs3+y5h8RRcrDvxdEnY=";
     };
 
     nativeBuildInputs = [ pkgs.autoPatchelfHook ];
