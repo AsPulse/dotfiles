@@ -78,6 +78,32 @@ let
     ${lib.getExe' pkgs.coreutils "rm"} -rf "$CACHE_DIRECTORY/1password-extension"
     ${lib.getExe' pkgs.coreutils "cp"} -r --no-preserve=mode ${onePasswordExtension} "$CACHE_DIRECTORY/1password-extension"
   '';
+
+  # Device パネルでエミュレーターを動かすためだけの SDK。アプリのビルドには t3code-meta の
+  # devShells.android の SDK を使うので、build-tools や NDK は入れない。
+  androidSdk =
+    ((pkgs.androidenv.override { licenseAccepted = true; }).composeAndroidPackages {
+      platformVersions = [ "36" ];
+      buildToolsVersions = [ ];
+      toolsVersion = null;
+      includeCmake = false;
+      includeEmulator = true;
+      includeSystemImages = true;
+      systemImageTypes = [ "google_apis" ];
+      abiVersions = [ "x86_64" ];
+    }).androidsdk;
+
+  # T3 は cmdline-tools/latest/bin/avdmanager の有無で Command-line Tools を判定するが、androidenv は
+  # cmdline-tools/<版>/ に置く。中身はそのままリンクし、latest だけ足した SDK ルートを作る。
+  androidSdkRoot = pkgs.runCommand "t3code-android-sdk" { } ''
+    mkdir -p $out/cmdline-tools
+    for entry in ${androidSdk}/libexec/android-sdk/*; do
+      [ "$(basename "$entry")" = cmdline-tools ] || ln -s "$entry" $out/
+    done
+    ln -s ${androidSdk}/libexec/android-sdk/cmdline-tools/* $out/cmdline-tools/latest
+  '';
+
+  androidAvdName = "Pixel_9_API_36";
 in
 {
   options.aspulse.t3code = {
@@ -91,10 +117,35 @@ in
       default = 3773;
       description = "T3 Code が 127.0.0.1 で listen する port。";
     };
+
+    android.enable = lib.mkOption {
+      type = lib.types.bool;
+      default = cfg.enable;
+      description = ''
+        Device パネルで Android エミュレーターを使えるようにするか。T3 が標準の場所として探す
+        ~/Android/Sdk に SDK を置き、AVD が無ければ作る。
+      '';
+    };
   };
 
   config = lib.mkIf cfg.enable {
     home.packages = [ t3code ];
+
+    home.file."Android/Sdk" = lib.mkIf cfg.android.enable { source = androidSdkRoot; };
+
+    # AVD は emulator が書き込むので store には置けない。既にあれば触らない。
+    home.activation.createT3codeAndroidAvd = lib.mkIf cfg.android.enable (
+      lib.hm.dag.entryAfter [ "writeBoundary" ] ''
+        avd="$HOME/.android/avd/${androidAvdName}.avd"
+        if [ ! -e "$avd" ]; then
+          echo no | run ${androidSdkRoot}/cmdline-tools/latest/bin/avdmanager --silent create avd \
+            --name ${androidAvdName} --device pixel_9 \
+            --package 'system-images;android-36;google_apis;x86_64'
+          # avdmanager は Android Studio と違い物理キーボードを無効にするため、パネルから文字を打てない。
+          run sed -i 's/^hw\.keyboard=.*/hw.keyboard=yes/' "$avd/config.ini"
+        fi
+      ''
+    );
 
     # 公式の `t3 service install` は自前で unit を書き、`t3 update` で自身を差し替えるため使わない。
     systemd.user.services.t3code = {
