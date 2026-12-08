@@ -104,6 +104,10 @@ let
   '';
 
   androidAvdName = "Pixel_9_API_36";
+  avdmanagerPath = lib.makeBinPath [
+    pkgs.which
+    pkgs.gawk
+  ];
 in
 {
   options.aspulse.t3code = {
@@ -138,11 +142,16 @@ in
       lib.hm.dag.entryAfter [ "writeBoundary" ] ''
         avd="$HOME/.android/avd/${androidAvdName}.avd"
         if [ ! -e "$avd" ]; then
-          echo no | run ${androidSdkRoot}/cmdline-tools/latest/bin/avdmanager --silent create avd \
+          # avdmanager は java を which で探し、Java の版を awk で読むが、activation の PATH にはどちらも無い。
+          # 失敗しても他の activation は止めない。
+          if echo no | PATH="${avdmanagerPath}:$PATH" run ${androidSdkRoot}/cmdline-tools/latest/bin/avdmanager --silent create avd \
             --name ${androidAvdName} --device pixel_9 \
-            --package 'system-images;android-36;google_apis;x86_64'
-          # avdmanager は Android Studio と違い物理キーボードを無効にするため、パネルから文字を打てない。
-          run sed -i 's/^hw\.keyboard=.*/hw.keyboard=yes/' "$avd/config.ini"
+            --package 'system-images;android-36;google_apis;x86_64'; then
+            # avdmanager は Android Studio と違い物理キーボードを無効にするため、パネルから文字を打てない。
+            run sed -i 's/^hw\.keyboard=.*/hw.keyboard=yes/' "$avd/config.ini"
+          else
+            warnEcho "Android エミュレーター用の AVD ${androidAvdName} を作れませんでした"
+          fi
         fi
       ''
     );
